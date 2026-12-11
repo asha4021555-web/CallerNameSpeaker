@@ -1,6 +1,8 @@
 package com.asha4021555.callername
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -21,6 +23,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         buildScreen()
+        val needed = arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CONTACTS)
+            .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (needed.isNotEmpty()) requestPermissions(needed.toTypedArray(), 101)
     }
 
     private fun buildScreen() {
@@ -62,7 +67,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 })
             })
         }
-
         heading("إعدادات نطق اسم المتصل")
         addSwitch("النطق حتى لو الهاتف صامت أو اهتزاز", "speak_silent", false)
         addSwitch("خفض الرنة مؤقتًا أثناء النطق", "duck_ring", true)
@@ -73,29 +77,29 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             text = "تجربة النطق"
             setOnClickListener {
                 if (ttsReady) {
-                    val params = Bundle().apply {
-                        putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, prefs.getInt("speech_volume", 100) / 100f)
-                    }
+                    val params = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, prefs.getInt("speech_volume", 100) / 100f) }
                     tts.setSpeechRate(0.5f + prefs.getInt("speech_rate", 50) / 100f)
                     tts.speak("هذا اختبار لصوت نطق اسم المتصل", TextToSpeech.QUEUE_FLUSH, params, "preview")
                 }
             }
+        })
+        root.addView(TextView(this).apply {
+            text = "تنطق النسخة دي أسماء جهات الاتصال المحفوظة. الأرقام غير المسجلة تُنطق كرقم. لا يوجد اتصال مباشر بقاعدة بيانات Truecaller."
+            textSize = 14f
+            setPadding(0, 18, 0, 0)
         })
         setContentView(root)
     }
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts.language = Locale("ar")
-            ttsReady = true
+            val result = tts.setLanguage(Locale("ar"))
+            ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED
         }
     }
 
     override fun onDestroy() {
-        if (::tts.isInitialized) {
-            tts.stop()
-            tts.shutdown()
-        }
+        if (::tts.isInitialized) { tts.stop(); tts.shutdown() }
         super.onDestroy()
     }
 }
